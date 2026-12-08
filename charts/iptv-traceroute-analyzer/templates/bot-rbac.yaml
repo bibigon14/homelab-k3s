@@ -1,0 +1,72 @@
+# Lets the bot rotate the cbilling.eu PHPSESSID via /session.
+#
+# apps/iptv-env is rendered by External Secrets from
+# {{ .Values.sessionRotation.secretNamespace }}/{{ .Values.sessionRotation.secretName }},
+# so the bot writes the source Secret and then bumps a force-sync annotation
+# on the ExternalSecret. Both grants are pinned by resourceNames: the bot
+# can patch exactly these two objects and nothing else.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "iptv.fullname" . }}-bot
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "iptv.labels" . | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "iptv.fullname" . }}-bot-session-source
+  namespace: {{ .Values.sessionRotation.secretNamespace }}
+  labels:
+    {{- include "iptv.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ .Values.sessionRotation.secretName | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "iptv.fullname" . }}-bot-session-source
+  namespace: {{ .Values.sessionRotation.secretNamespace }}
+  labels:
+    {{- include "iptv.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "iptv.fullname" . }}-bot-session-source
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "iptv.fullname" . }}-bot
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ include "iptv.fullname" . }}-bot-externalsecret-sync
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "iptv.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["external-secrets.io"]
+    resources: ["externalsecrets"]
+    resourceNames: [{{ printf "%s-env" (include "iptv.fullname" .) | quote }}]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ include "iptv.fullname" . }}-bot-externalsecret-sync
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "iptv.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ include "iptv.fullname" . }}-bot-externalsecret-sync
+subjects:
+  - kind: ServiceAccount
+    name: {{ include "iptv.fullname" . }}-bot
+    namespace: {{ .Release.Namespace }}
