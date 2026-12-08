@@ -16,6 +16,7 @@ spec:
         app: {{ include "iptv.fullname" . }}-bot
         {{- include "iptv.selectorLabels" . | nindent 8 }}
     spec:
+      serviceAccountName: {{ include "iptv.fullname" . }}-bot
       containers:
         - name: bot
           image: "{{ .Values.bot.image.repository }}:{{ .Values.bot.image.tag }}"
@@ -24,5 +25,16 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ include "iptv.fullname" . }}-env
+          env:
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: SESSION_SECRET_NAMESPACE
+              value: {{ .Values.sessionRotation.secretNamespace | quote }}
+            - name: SESSION_SECRET_NAME
+              value: {{ .Values.sessionRotation.secretName | quote }}
+            - name: EXTERNAL_SECRET_NAME
+              value: {{ printf "%s-env" (include "iptv.fullname" .) | quote }}
           resources:
             {{- toYaml .Values.bot.resources | nindent 12 }}

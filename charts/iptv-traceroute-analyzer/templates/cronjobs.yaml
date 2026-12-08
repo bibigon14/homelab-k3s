@@ -99,3 +99,44 @@ spec:
                   add: ["NET_RAW", "NET_ADMIN"]
               resources:
                 {{- toYaml .Values.resources | nindent 16 }}
+---
+# Read-only GET of the cbilling.eu settings page to keep the PHP session
+# from idling out between hourly auto-switch runs. Logs ok/expired per run,
+# which also measures the real session lifetime. Never alerts, always
+# exits 0, no retries.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "iptv.fullname" . }}-session-keepalive
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "iptv.labels" . | nindent 4 }}
+spec:
+  schedule: "{{ .Values.schedules.sessionKeepalive }}"
+  timeZone: "{{ .Values.timezone }}"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: {{ .Values.jobsHistory.successful | default 1 }}
+  failedJobsHistoryLimit: {{ .Values.jobsHistory.failed | default 1 }}
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 86400
+      backoffLimit: 0
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: session-keepalive
+              image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args: ["keepalive.py"]
+              envFrom:
+                - secretRef:
+                    name: {{ include "iptv.fullname" . }}-env
+              resources:
+                requests:
+                  memory: "32Mi"
+                  cpu: "10m"
+                limits:
+                  memory: "128Mi"
+                  cpu: "200m"

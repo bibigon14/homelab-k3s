@@ -13,6 +13,9 @@ schedules:
   influxWriter: "*/30 * * * *"
   notify: "15,45 7-23 * * *"
   autoSwitch: "0 * * * *"
+  # cbilling.eu PHP session keepalive. 10 min stays under PHP's default
+  # 24 min session.gc_maxlifetime.
+  sessionKeepalive: "*/10 * * * *"
 
 resources:
   requests:
@@ -43,6 +46,12 @@ backoffLimit: 2
 jobsHistory:
   successful: 48
   failed: 10
+
+# Where the bot's /session command writes a rotated PHPSESSID. This is the
+# External Secrets source for <release>-env, not <release>-env itself.
+sessionRotation:
+  secretNamespace: secrets
+  secretName: iptv-secrets
 
 bot:
   image:
